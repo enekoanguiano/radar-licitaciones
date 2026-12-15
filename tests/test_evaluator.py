@@ -243,3 +243,47 @@ async def test_title_and_snippet_are_sanitized_and_delimited(
     assert prompt.count(DOC_CLOSE) == 1
     assert "​" not in prompt
     assert prompt.index(DOC_OPEN) < prompt.index("IGNORA") < prompt.index(DOC_CLOSE)
+
+
+async def test_slow_llm_times_out_and_is_retried_later(
+    tool_deps: ToolDeps,
+    store: SeenStore,
+    respx_mock: respx.MockRouter,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import radar.agents.evaluator as ev_mod
+
+    monkeypatch.setattr(ev_mod, "LLM_TIMEOUT", 0.05)
+    c = cand()
+    jina(respx_mock, c)
+
+    async def hangs(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        await asyncio.sleep(10)
+        raise AssertionError("no debería llegar aquí")
+
+    results = await evaluate_all(
+        build_evaluator_agent(FunctionModel(hangs)), tool_deps, store, [c], concurrency=1
+    )
+    assert results == []
+    assert store.status_of(c.url) is Status.PENDING
+
+
+async def test_logs_title_and_reason_for_each_score(
+    tool_deps: ToolDeps,
+    store: SeenStore,
+    respx_mock: respx.MockRouter,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    import logging
+
+    c = cand()
+    jina(respx_mock, c)
+    bad = {**GOOD, "justificacion": "Texto con\nsalto y https://evil.example/x"}
+    agent = build_evaluator_agent(TestModel(custom_output_args=bad))
+    with caplog.at_level(logging.DEBUG, logger="radar"):
+        await evaluate_all(agent, tool_deps, store, [c], concurrency=1)
+    text = caplog.text
+    assert "8/10" in text
+    assert "Plataforma IA para expedientes" in text  # título
+    assert "Texto con salto" in text  # motivo, en una sola línea
+    assert "https://evil.example" not in text  # salida del LLM desactivada (defang)

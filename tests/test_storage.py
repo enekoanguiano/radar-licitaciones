@@ -187,3 +187,16 @@ def test_readonly_without_existing_db_does_not_create_file(db_path: Path) -> Non
     with SeenStore(db_path, readonly=True) as s:
         assert s.filter_new([cand("https://e.com/a")])
     assert not db_path.exists()
+
+
+def test_counts_by_status(tmp_path: Path) -> None:
+    from radar.models import TenderCandidate
+
+    def c(n: int) -> TenderCandidate:
+        return TenderCandidate(url=f"https://x.es/{n}", title=f"t{n}", source="placsp")
+
+    with SeenStore(tmp_path / "s.db") as s:
+        s.mark_pending([c(1), c(2), c(3)])
+        s.mark_evaluated(c(2).url, score=8)
+        s.mark_notified([c(3).url])
+        assert s.counts() == {"pending": 1, "evaluated": 1, "notified": 1}

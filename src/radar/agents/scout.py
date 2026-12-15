@@ -7,6 +7,7 @@ nunca produce ni modifica URLs. Prefiltro, deduplicación y límite son determin
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 import unicodedata
@@ -25,6 +26,9 @@ from radar.tools import DEFAULT_FEEDS, FeedSpec, ToolDeps, fetch_rss, search_tav
 
 logger = logging.getLogger(__name__)
 
+# Tope de tiempo por llamada al agente: un proveedor saturado no puede colgar el cron.
+LLM_TIMEOUT = 120.0
+
 MAX_WEB_SEARCHES = 4
 DEFAULT_QUERIES = (
     "licitación pública contrato desarrollo de software",
@@ -32,23 +36,54 @@ DEFAULT_QUERIES = (
 )
 _SOURCE_PRIORITY = {"placsp": 0, "ted": 1, "tavily": 2}
 
+# Términos que por sí solos indican software/IA.
 _KEYWORDS = [
     r"software",
-    r"desarrollo (de )?(aplicaci|plataforma|sistema|soluci|herramienta|portal|web)",
+    r"desarrollo (de )?(aplicaciones|software|portales?)",
     r"aplicaci[oó]n(es)? (movil|web|informatic)",
-    r"plataforma (digital|tecnologic|web|de datos|de gestion)",
-    r"sistemas? de (informacion|gestion)",
+    r"plataforma (digital|tecnologic|web|de datos)",
+    r"sistemas? de informacion|sistemas? informatic",
     r"inteligencia artificial",
     r"\bia\b",
     r"\bai\b",
     r"machine learning|aprendizaje automatico",
     r"\bllm|chatbot|asistente virtual|ia generativa",
     r"analitica de datos|big data|ciencia de datos|business intelligence",
-    r"portal web|sitio web|pagina web|app",
+    r"portal web|sitio web|pagina web|\bapps?\b",
     r"mantenimiento evolutivo|desarrollo informatico|servicios informaticos",
-    r"\bcpv\W*72\d{6}|\b72\d{6}\b|\b48\d{6}\b",
+    # CPV 72 = servicios de TI. El 48 (paquetes de software = licencias) se excluye a
+    # propósito: es reventa, no desarrollo, y el Evaluator lo puntuaba 4-6.
+    r"\bcpv\W*72\d{6}|\b72\d{6}\b",
 ]
-_KEYWORD_RE = re.compile("|".join(f"(?:{k})" for k in _KEYWORDS))
+# Términos ambiguos ("sistema de gestión de residuos", "desarrollo de sistemas de riego"):
+# solo cuentan si el texto tiene además contexto tecnológico.
+_AMBIGUOUS = [
+    r"desarrollo (de )?(plataforma|sistema|soluci|herramienta)",
+    r"plataforma de gestion",
+    r"sistemas? de gestion",
+]
+_TECH_CONTEXT = [
+    r"informatic",
+    r"digital",
+    r"electronic",
+    r"\bweb\b",
+    r"\bnube\b|cloud",
+    r"datos",
+    r"tecnologic",
+    r"telematic",
+    r"online|en linea",
+    r"documental",
+    r"expedientes?",
+]
+
+
+def _alternation(patterns: list[str]) -> re.Pattern[str]:
+    return re.compile("|".join(f"(?:{p})" for p in patterns))
+
+
+_KEYWORD_RE = _alternation(_KEYWORDS)
+_AMBIGUOUS_RE = _alternation(_AMBIGUOUS)
+_TECH_CONTEXT_RE = _alternation(_TECH_CONTEXT)
 
 INSTRUCTIONS = """\
 Eres el ScoutAgent de un radar de licitaciones públicas en España y la UE.
@@ -89,7 +124,10 @@ def _fold(text: str) -> str:
 
 
 def is_software_related(text: str) -> bool:
-    return bool(_KEYWORD_RE.search(_fold(text)))
+    folded = _fold(text)
+    if _KEYWORD_RE.search(folded):
+        return True
+    return bool(_AMBIGUOUS_RE.search(folded) and _TECH_CONTEXT_RE.search(folded))
 
 
 async def _read_feeds(deps: ScoutDeps) -> int:
@@ -158,14 +196,18 @@ async def run_scout(
     """Ejecuta el Scout y devuelve candidatos nuevos, relevantes y deduplicados."""
     deps = ScoutDeps(tools=tool_deps, since=since, feeds=feeds, time_range=time_range)
     try:
-        await agent.run(
-            "Busca licitaciones de software e IA publicadas en las últimas 24 horas.",
-            deps=deps,
-            usage_limits=UsageLimits(
-                request_limit=10,
-                tool_calls_limit=MAX_WEB_SEARCHES + 2,
-                total_tokens_limit=40_000,
+        logger.info("Scout: consultando al LLM…")
+        await asyncio.wait_for(
+            agent.run(
+                "Busca licitaciones de software e IA publicadas en las últimas 24 horas.",
+                deps=deps,
+                usage_limits=UsageLimits(
+                    request_limit=10,
+                    tool_calls_limit=MAX_WEB_SEARCHES + 2,
+                    total_tokens_limit=40_000,
+                ),
             ),
+            timeout=LLM_TIMEOUT,
         )
     except Exception as exc:  # noqa: BLE001 - el Scout degrada a modo determinista
         logger.warning("ScoutAgent falló (%s); usando búsqueda por defecto", type(exc).__name__)
@@ -189,4 +231,5 @@ async def run_scout(
         len(new),
         max_tenders,
     )
+    logger.info("Scout: %d candidatos nuevos (máx. %d)", len(new), max_tenders)
     return new[:max_tenders]

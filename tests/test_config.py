@@ -12,9 +12,14 @@ def load(**overrides: object) -> Settings:
     return Settings(_env_file=None, **overrides)  # type: ignore[call-arg]
 
 
-def test_loads_from_env_with_defaults(fake_env: dict[str, str]) -> None:
+def test_loads_from_env_with_defaults(
+    fake_env: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Por defecto, el modelo gratuito de Gemini: el repositorio funciona recién clonado.
+    monkeypatch.delenv("LLM_MODEL")
+    monkeypatch.setenv("GEMINI_API_KEY", "AQ.test-gemini-0000")
     s = load()
-    assert s.llm_model == "anthropic:claude-sonnet-5-5"
+    assert s.llm_model == "google:gemini-3.5-flash-lite"
     assert s.dry_run is False
     assert s.min_score == 7
     assert s.max_tenders == 25
@@ -39,36 +44,41 @@ def test_missing_llm_key_for_selected_provider_raises(
         load()
 
 
-def test_openai_provider_requires_openai_key(
-    fake_env: dict[str, str], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setenv("LLM_MODEL", "openai:gpt-test")
-    with pytest.raises(ValidationError, match="OPENAI_API_KEY"):
-        load()
-    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
-    assert load().llm_provider == "openai"
-
-
 def test_empty_env_values_are_treated_as_missing(
     fake_env: dict[str, str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # En GitHub Actions un secret no definido llega como cadena vacía.
     monkeypatch.setenv("JINA_API_KEY", "")
-    monkeypatch.setenv("OPENAI_API_KEY", "")
+    monkeypatch.setenv("GEMINI_API_KEY", "")
     s = load()
     assert s.jina_api_key is None
-    assert s.openai_api_key is None
+    assert s.gemini_api_key is None
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "")
     with pytest.raises(ValidationError):
         load()
 
 
+def test_google_provider_requires_gemini_key(
+    fake_env: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("LLM_MODEL", "google:gemini-3.8-flash")
+    monkeypatch.delenv("ANTHROPIC_API_KEY")
+    with pytest.raises(ValidationError, match="GEMINI_API_KEY"):
+        load()
+    monkeypatch.setenv("GEMINI_API_KEY", "AQ.test-gemini-0000")
+    s = load()
+    assert s.llm_provider == "google"
+    assert s.llm_model_name == "gemini-3.8-flash"
+    assert "AQ.test-gemini-0000" not in repr(s)
+
+
 def test_unknown_provider_rejected(
     fake_env: dict[str, str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("LLM_MODEL", "evil:model")
-    with pytest.raises(ValidationError):
-        load()
+    for model in ("evil:model", "openai:gpt-test"):
+        monkeypatch.setenv("LLM_MODEL", model)
+        with pytest.raises(ValidationError, match="no soportado"):
+            load()
 
 
 def test_secrets_not_in_repr(fake_env: dict[str, str]) -> None:

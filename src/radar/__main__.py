@@ -42,7 +42,7 @@ def _configure_logging(settings: Settings | None, verbose: bool) -> None:
                 settings.tavily_api_key,
                 settings.jina_api_key,
                 settings.anthropic_api_key,
-                settings.openai_api_key,
+                settings.gemini_api_key,
             )
             if s is not None
         ]
@@ -54,10 +54,27 @@ def _configure_logging(settings: Settings | None, verbose: bool) -> None:
     handler.addFilter(RedactingFilter(secrets))
     root = logging.getLogger()
     root.handlers[:] = [handler]
-    root.setLevel(logging.DEBUG if verbose else logging.INFO)
-    # httpx registra URLs completas (el token de Telegram va en la ruta).
-    for noisy in ("httpx", "httpcore", "anthropic", "openai"):
+    root.setLevel(logging.INFO)
+    # -v solo detalla nuestro código, no el de las librerías.
+    logging.getLogger("radar").setLevel(logging.DEBUG if verbose else logging.INFO)
+    # Las librerías HTTP registran URLs completas (el token de Telegram va en la ruta).
+    for noisy in (
+        "httpx",
+        "httpx2",
+        "httpcore",
+        "httpcore2",
+        "anthropic",
+        "google_genai",
+        "asyncio",
+    ):
         logging.getLogger(noisy).setLevel(logging.WARNING)
+
+
+def print_config_errors(exc: ValidationError) -> None:
+    # Solo nombres de campo y mensaje: nunca los valores de entrada.
+    for err in exc.errors(include_input=False, include_url=False):
+        field = ".".join(str(p) for p in err["loc"]) or "config"
+        print(f"Configuración inválida: {field.upper()}: {err['msg']}", file=sys.stderr)
 
 
 def _load_settings(args: argparse.Namespace) -> Settings:
@@ -92,10 +109,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         settings = _load_settings(args)
     except ValidationError as exc:
         _configure_logging(None, args.verbose)
-        # Solo nombres de campo y mensaje: nunca los valores de entrada.
-        for err in exc.errors(include_input=False, include_url=False):
-            field = ".".join(str(p) for p in err["loc"]) or "config"
-            print(f"Configuración inválida: {field.upper()}: {err['msg']}", file=sys.stderr)
+        print_config_errors(exc)
         return 2
 
     _configure_logging(settings, args.verbose)

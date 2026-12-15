@@ -18,7 +18,7 @@ FAKE_ENV = {
 
 _ALL_KEYS = [
     *FAKE_ENV,
-    "OPENAI_API_KEY",
+    "GEMINI_API_KEY",
     "JINA_API_KEY",
     "DRY_RUN",
     "MIN_SCORE",

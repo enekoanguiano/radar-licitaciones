@@ -12,3 +12,7 @@ desktop.ini
 data/*.db-journal
 data/*.db-wal
 data/*.db-shm
+
+# Archivos de entorno guardados con extensión por error (Notepad)
+.env.*
+!.env.example

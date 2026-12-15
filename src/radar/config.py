@@ -9,10 +9,10 @@ from typing import Literal
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-Provider = Literal["anthropic", "openai"]
+Provider = Literal["anthropic", "google"]
 _PROVIDER_KEY_FIELD: dict[str, str] = {
     "anthropic": "anthropic_api_key",
-    "openai": "openai_api_key",
+    "google": "gemini_api_key",
 }
 # ID numérico (grupos/canales negativos) o @username público de canal.
 _CHAT_ID_RE = re.compile(r"^(-?\d{1,20}|@[A-Za-z][A-Za-z0-9_]{4,31})$")
@@ -29,9 +29,9 @@ class Settings(BaseSettings):
     )
 
     # --- LLM ---
-    llm_model: str = "anthropic:claude-sonnet-5-5"
+    llm_model: str = "google:gemini-3.5-flash-lite"
     anthropic_api_key: SecretStr | None = None
-    openai_api_key: SecretStr | None = None
+    gemini_api_key: SecretStr | None = None
 
     # --- Fuentes ---
     tavily_api_key: SecretStr

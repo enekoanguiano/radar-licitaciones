@@ -219,6 +219,49 @@ async def _post_telegram(deps: ToolDeps, payload: dict[str, Any]) -> None:
     )
 
 
+async def get_telegram_updates(
+    deps: ToolDeps, *, offset: int | None, poll_seconds: int = 25
+) -> list[dict[str, Any]]:
+    """Long polling de `getUpdates`. Devuelve las actualizaciones (dicts) recibidas."""
+    token = deps.settings.telegram_bot_token.get_secret_value()
+    payload: dict[str, Any] = {"timeout": poll_seconds, "allowed_updates": ["message"]}
+    if offset is not None:
+        payload["offset"] = offset
+    try:
+        response = await request_with_retry(
+            deps.client,
+            "POST",
+            f"{TELEGRAM_API}/bot{token}/getUpdates",
+            json=payload,
+            max_retries=deps.settings.max_retries,
+            sleep=deps.sleep,
+            timeout=poll_seconds + 15,  # Telegram mantiene la petición abierta a propósito
+            total_timeout=poll_seconds + 30,
+        )
+    except httpx.HTTPStatusError as exc:
+        raise TelegramError(
+            f"getUpdates HTTP {exc.response.status_code}: {_telegram_description(exc)}"
+        ) from None
+    data = response.json()
+    result = data.get("result") if isinstance(data, dict) else None
+    if not isinstance(result, list):
+        return []
+    return [u for u in result if isinstance(u, dict)]
+
+
+async def set_telegram_commands(deps: ToolDeps, commands: list[tuple[str, str]]) -> None:
+    """Registra el menú de comandos que Telegram muestra al escribir «/»."""
+    token = deps.settings.telegram_bot_token.get_secret_value()
+    await request_with_retry(
+        deps.client,
+        "POST",
+        f"{TELEGRAM_API}/bot{token}/setMyCommands",
+        json={"commands": [{"command": c, "description": d} for c, d in commands]},
+        max_retries=deps.settings.max_retries,
+        sleep=deps.sleep,
+    )
+
+
 async def send_telegram_message(deps: ToolDeps, text: str) -> int:
     """Envía texto YA escapado en MarkdownV2, troceado a 4096. Devuelve nº de mensajes.
 

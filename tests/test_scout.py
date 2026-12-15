@@ -83,6 +83,11 @@ def scripted_model(*tool_calls: ToolCallPart) -> FunctionModel:
         "Implantación de un sistema de información",
         "Aplicación móvil y portal web",
         "Modelo de IA generativa para atención ciudadana",
+        "Sistema de gestión documental electrónica",
+        "Plataforma de gestión de expedientes en la nube",
+        "Desarrollo de un sistema informático de citas",
+        "Servicios de programación (CPV 72212000)",
+        "Nueva app municipal",
     ],
 )
 def test_prefilter_accepts_software(text: str) -> None:
@@ -90,7 +95,18 @@ def test_prefilter_accepts_software(text: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "text", ["Suministro de mobiliario de oficina", "Obras de urbanización", "Vía pública"]
+    "text",
+    [
+        "Suministro de mobiliario de oficina",
+        "Obras de urbanización",
+        "Vía pública",
+        "Sistema de gestión de residuos urbanos",
+        "Implantación de un sistema de gestión de calidad ISO 9001",
+        "Plataforma de gestión de la flota de autobuses",
+        "Desarrollo de sistemas de riego",
+        "Renovación de licencias Microsoft (CPV 48000000)",
+        "Suministro de aparatos de climatización",
+    ],
 )
 def test_prefilter_rejects_unrelated(text: str) -> None:
     assert not is_software_related(text)
@@ -201,3 +217,30 @@ async def test_run_scout_survives_all_sources_down(
         feeds=FEEDS,
     )
     assert result == []
+
+
+async def test_run_scout_times_out_slow_llm_and_falls_back(
+    tool_deps: ToolDeps,
+    store: SeenStore,
+    mocked_sources: respx.MockRouter,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import asyncio
+
+    import radar.agents.scout as scout_mod
+
+    monkeypatch.setattr(scout_mod, "LLM_TIMEOUT", 0.05)
+
+    async def hangs(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        await asyncio.sleep(10)
+        raise AssertionError("no debería llegar aquí")
+
+    result = await run_scout(
+        agent=build_scout_agent(FunctionModel(hangs)),
+        tool_deps=tool_deps,
+        store=store,
+        since=SINCE,
+        max_tenders=10,
+        feeds=FEEDS,
+    )
+    assert any("AAA111" in c.url for c in result)  # degradó a modo determinista

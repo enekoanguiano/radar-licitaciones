@@ -8,6 +8,7 @@ modelo no puede romper el formato de Telegram ni inyectar enlaces.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
@@ -25,6 +26,9 @@ from radar.tools import TelegramError, ToolDeps
 from radar.tools import send_telegram_message as telegram_send
 
 logger = logging.getLogger(__name__)
+
+# Tope de tiempo por llamada al agente: un proveedor saturado no puede colgar el cron.
+LLM_TIMEOUT = 90.0
 
 INSTRUCTIONS = """\
 Eres el BriefingAgent de un radar de licitaciones. Recibes licitaciones ya evaluadas con
@@ -206,12 +210,16 @@ async def run_briefing(
         return BriefingOutcome(sent_urls=[], messages=deps.messages, text=deps.text)
 
     try:
-        await agent.run(
-            f"Licitaciones seleccionadas ({len(selected)}):\n{_context_for_llm(selected)}",
-            deps=deps,
-            usage_limits=UsageLimits(
-                request_limit=5, tool_calls_limit=3, total_tokens_limit=60_000
+        logger.info("Briefing: redactando resumen de %d licitaciones…", len(selected))
+        await asyncio.wait_for(
+            agent.run(
+                f"Licitaciones seleccionadas ({len(selected)}):\n{_context_for_llm(selected)}",
+                deps=deps,
+                usage_limits=UsageLimits(
+                    request_limit=5, tool_calls_limit=3, total_tokens_limit=60_000
+                ),
             ),
+            timeout=LLM_TIMEOUT,
         )
     except TelegramError:
         raise

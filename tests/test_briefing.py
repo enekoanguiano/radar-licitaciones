@@ -223,3 +223,26 @@ def test_render_neutralizes_autolinks_and_shows_domain() -> None:
     for bad in ("evil", "@spammer", "phish"):
         assert bad not in text
     assert "[Ver en contrataciondelestado\\.es](" in text
+
+
+async def test_slow_llm_times_out_and_falls_back(
+    tool_deps: ToolDeps, telegram: respx.Route, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+
+    import radar.agents.briefing as br_mod
+
+    monkeypatch.setattr(br_mod, "LLM_TIMEOUT", 0.05)
+
+    async def hangs(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        await asyncio.sleep(10)
+        raise AssertionError("no debería llegar aquí")
+
+    outcome = await run_briefing(
+        build_briefing_agent(FunctionModel(hangs)),
+        tool_deps,
+        [tender(1, 9)],
+        evaluated_count=1,
+        today=TODAY,
+    )
+    assert outcome.messages == 1  # resumen determinista enviado igualmente

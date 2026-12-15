@@ -14,13 +14,23 @@ from pydantic_ai import Agent, UsageLimits
 from pydantic_ai.models import Model
 
 from radar.models import EvaluatedTender, TenderCandidate, TenderEvaluation
-from radar.security import UnsafeURLError, sanitize_untrusted, wrap_untrusted
+from radar.security import UnsafeURLError, defang, sanitize_untrusted, wrap_untrusted
 from radar.storage import SeenStore
 from radar.tools import ToolDeps, read_with_jina
 
 logger = logging.getLogger(__name__)
 
+# Tope de tiempo por llamada al agente: un proveedor saturado no puede colgar el cron.
+LLM_TIMEOUT = 120.0
+
 MIN_PAGE_CHARS = 200
+
+
+def _log_text(text: str, limit: int) -> str:
+    """Salida del LLM apta para el log: una línea, sin enlaces activos, acotada."""
+    one_line = " ".join(defang(text).split())
+    return one_line if len(one_line) <= limit else one_line[: limit - 1] + "…"
+
 
 INSTRUCTIONS = """\
 Eres el EvaluatorAgent de un radar de licitaciones públicas. Evalúas si una licitación
@@ -86,9 +96,12 @@ async def evaluate_candidate(
     candidate: TenderCandidate,
 ) -> EvaluatedTender:
     page_text = await read_with_jina(tool_deps, candidate.url)
-    result = await agent.run(
-        _build_prompt(candidate, page_text),
-        usage_limits=UsageLimits(request_limit=4, total_tokens_limit=60_000),
+    result = await asyncio.wait_for(
+        agent.run(
+            _build_prompt(candidate, page_text),
+            usage_limits=UsageLimits(request_limit=4, total_tokens_limit=60_000),
+        ),
+        timeout=LLM_TIMEOUT,
     )
     return EvaluatedTender(candidate=candidate, evaluation=result.output)
 
@@ -107,6 +120,7 @@ async def evaluate_all(
 
     async def one(c: TenderCandidate) -> EvaluatedTender | None:
         async with semaphore:
+            logger.info("Evaluator: analizando %s", c.url)
             try:
                 evaluated = await evaluate_candidate(agent, tool_deps, c)
             except UnsafeURLError as exc:
@@ -118,6 +132,14 @@ async def evaluate_all(
                 store.record_failure(c.url)
                 return None
             store.mark_evaluated(c.url, score=evaluated.score)
+            logger.info(
+                "Evaluator: %d/10 · %s",
+                evaluated.score,
+                _log_text(evaluated.evaluation.titulo, 120),
+            )
+            logger.debug(
+                "Evaluator:   motivo: %s", _log_text(evaluated.evaluation.justificacion, 400)
+            )
             return evaluated
 
     results = await asyncio.gather(*(one(c) for c in candidates))

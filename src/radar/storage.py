@@ -127,6 +127,13 @@ class SeenStore:
         ).fetchone()
         return Status(row[0]) if row else None
 
+    def counts(self) -> dict[str, int]:
+        """Número de URLs por estado (solo los estados presentes)."""
+        rows = self._conn.execute(
+            "SELECT status, COUNT(*) FROM seen_urls GROUP BY status"
+        ).fetchall()
+        return {str(status): int(n) for status, n in rows}
+
     def filter_new(self, candidates: Iterable[TenderCandidate]) -> list[TenderCandidate]:
         """Devuelve candidatos nuevos o pendientes de reintento, sin duplicados."""
         result: list[TenderCandidate] = []
