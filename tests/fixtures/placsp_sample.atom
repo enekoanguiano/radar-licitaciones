@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Licitaciones publicadas (fixture sintética)</title>
+  <id>https://contrataciondelestado.es/sindicacion/fixture</id>
+  <updated>2026-12-15T06:00:00+01:00</updated>
+  <entry>
+    <id>https://contrataciondelestado.es/licitacion/1</id>
+    <title>Servicio de desarrollo de software e inteligencia artificial para gestión de expedientes</title>
+    <link href="https://contrataciondelestado.es/wps/poc?uri=deeplink:detalle_licitacion&amp;idEvl=AAA111"/>
+    <summary>Id licitación: 1/2026; Órgano de Contratación: Ayuntamiento Ficticio; Importe: 150000 EUR; Estado: PUB</summary>
+    <updated>2026-12-14T18:30:00+01:00</updated>
+  </entry>
+  <entry>
+    <id>https://contrataciondelestado.es/licitacion/2</id>
+    <title>Suministro de mobiliario de oficina</title>
+    <link href="https://contrataciondelestado.es/wps/poc?uri=deeplink:detalle_licitacion&amp;idEvl=BBB222"/>
+    <summary>Id licitación: 2/2026; Importe: 20000 EUR; Estado: PUB</summary>
+    <updated>2026-12-14T20:00:00+01:00</updated>
+  </entry>
+  <entry>
+    <id>https://contrataciondelestado.es/licitacion/3</id>
+    <title>Plataforma de análisis de datos (antigua)</title>
+    <link href="https://contrataciondelestado.es/wps/poc?uri=deeplink:detalle_licitacion&amp;idEvl=CCC333"/>
+    <summary>Importe: 90000 EUR</summary>
+    <updated>2026-12-01T10:00:00+01:00</updated>
+  </entry>
+  <entry>
+    <id>https://contrataciondelestado.es/licitacion/4</id>
+    <title>Entrada con enlace inseguro</title>
+    <link href="http://insecure.example/x"/>
+    <updated>2026-12-14T21:00:00+01:00</updated>
+  </entry>
+</feed>

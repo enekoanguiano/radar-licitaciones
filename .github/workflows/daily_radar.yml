@@ -1,0 +1,96 @@
+name: Daily Radar
+
+on:
+  schedule:
+    - cron: "0 7 * * 1-5" # L-V 07:00 UTC
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry-run: no envía a Telegram ni guarda la BD"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-radar
+  cancel-in-progress: false # nunca dos ejecuciones escribiendo la BD a la vez
+
+jobs:
+  # Job 1: tiene los secretos y ejecuta dependencias de terceros, pero NO puede escribir
+  # en el repositorio (token de solo lectura y sin credenciales persistidas en .git).
+  radar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install
+        run: pip install .
+
+      - name: Run radar
+        env:
+          LLM_MODEL: ${{ vars.LLM_MODEL || 'anthropic:claude-sonnet-5-5' }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+          JINA_API_KEY: ${{ secrets.JINA_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DRY_RUN: ${{ inputs.dry_run && 'true' || 'false' }}
+        run: python -m radar
+
+      # Aunque el radar falle se sube la BD: el progreso parcial (pending/failed) cuenta.
+      - name: Upload seen_urls.db
+        if: ${{ !cancelled() && inputs.dry_run != true }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: seen-urls-db
+          path: data/seen_urls.db
+          if-no-files-found: ignore
+          retention-days: 3
+
+  # Job 2: puede escribir en el repo, pero no recibe secretos ni instala dependencias.
+  persist-db:
+    needs: radar
+    if: ${{ !cancelled() && inputs.dry_run != true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download seen_urls.db
+        id: download
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: seen-urls-db
+          path: data
+
+      - name: Commit seen_urls.db
+        if: ${{ steps.download.outcome == 'success' }}
+        run: |
+          if [ ! -f data/seen_urls.db ]; then echo "Sin BD que guardar"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/seen_urls.db
+          if git diff --cached --quiet; then echo "Sin cambios"; exit 0; fi
+          git commit -m "chore: update seen urls [skip ci]"
+          for attempt in 1 2 3; do
+            git push && exit 0
+            echo "Push rechazado (intento $attempt); rebase y reintento"
+            git pull --rebase -X theirs origin "${GITHUB_REF_NAME}"
+          done
+          exit 1
