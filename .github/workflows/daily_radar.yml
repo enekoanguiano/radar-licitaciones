@@ -54,7 +54,7 @@ jobs:
       # Aunque el radar falle se sube la BD: el progreso parcial (pending/failed) cuenta.
       - name: Upload seen_urls.db
         if: ${{ !cancelled() && inputs.dry_run != true }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: seen-urls-db
           path: data/seen_urls.db
