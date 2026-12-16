@@ -153,6 +153,19 @@ async def test_run_scout_returns_new_relevant_urls(
     assert result[0].source == "placsp"  # fuentes oficiales primero
 
 
+async def test_run_scout_keeps_vague_title_with_it_cpv(
+    tool_deps: ToolDeps, store: SeenStore, respx_mock: respx.MockRouter
+) -> None:
+    respx_mock.get(FEED_URL).respond(200, content=(FIXTURES / "placsp_codice.atom").read_bytes())
+    respx_mock.post(TAVILY_URL).respond(200, json={"results": []})
+    agent = build_scout_agent(TestModel(call_tools="all"))
+    result = await run_scout(
+        agent=agent, tool_deps=tool_deps, store=store, since=SINCE, max_tenders=10, feeds=FEEDS
+    )
+    titles = [c.title for c in result]
+    assert titles == ["Servicio de soporte para la gestión municipal"]  # solo pasa por CPV 72
+
+
 async def test_run_scout_excludes_seen(
     tool_deps: ToolDeps, store: SeenStore, mocked_sources: respx.MockRouter
 ) -> None:

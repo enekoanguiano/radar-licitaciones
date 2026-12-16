@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom"
+      xmlns:cac-place-ext="urn:dgpe:names:draft:codice-place-ext:schema:xsd:CommonAggregateComponents-2"
+      xmlns:cbc-place-ext="urn:dgpe:names:draft:codice-place-ext:schema:xsd:CommonBasicComponents-2"
+      xmlns:cac="urn:dgpe:names:draft:codice:schema:xsd:CommonAggregateComponents-2"
+      xmlns:cbc="urn:dgpe:names:draft:codice:schema:xsd:CommonBasicComponents-2">
+  <title>Licitaciones con bloque CODICE (fixture sintética)</title>
+  <id>https://contrataciondelestado.es/sindicacion/fixture-codice</id>
+  <updated>2026-12-15T06:00:00+01:00</updated>
+  <entry>
+    <id>https://contrataciondelestado.es/licitacion/10</id>
+    <title>Servicio de soporte para la gestión municipal</title>
+    <link href="https://contrataciondelestado.es/wps/poc?uri=deeplink:detalle_licitacion&amp;idEvl=DDD444"/>
+    <summary>Id licitación: 10/2026; Importe: 80000 EUR; Estado: PUB</summary>
+    <updated>2026-12-14T18:30:00+01:00</updated>
+    <cac-place-ext:ContractFolderStatus>
+      <cbc:ContractFolderID>10/2026</cbc:ContractFolderID>
+      <cac:ProcurementProject>
+        <cbc:Name>Servicio de soporte para la gestión municipal</cbc:Name>
+        <cbc:TypeCode listURI="https://contrataciondelestado.es/codice/cl/2.08/ContractCode-2.08.gc">2</cbc:TypeCode>
+        <cac:RequiredCommodityClassification>
+          <cbc:ItemClassificationCode listURI="https://contrataciondelestado.es/codice/cl/1.04/CPV2008-1.04.gc">72267000</cbc:ItemClassificationCode>
+        </cac:RequiredCommodityClassification>
+        <cac:RequiredCommodityClassification>
+          <cbc:ItemClassificationCode listURI="https://contrataciondelestado.es/codice/cl/1.04/CPV2008-1.04.gc">72267000</cbc:ItemClassificationCode>
+        </cac:RequiredCommodityClassification>
+      </cac:ProcurementProject>
+      <cac:ProcurementProjectLot>
+        <cac:ProcurementProject>
+          <cac:RequiredCommodityClassification>
+            <cbc:ItemClassificationCode>72611000</cbc:ItemClassificationCode>
+          </cac:RequiredCommodityClassification>
+        </cac:ProcurementProject>
+      </cac:ProcurementProjectLot>
+    </cac-place-ext:ContractFolderStatus>
+  </entry>
+  <entry>
+    <id>https://contrataciondelestado.es/licitacion/11</id>
+    <title>Suministro de licencias</title>
+    <link href="https://contrataciondelestado.es/wps/poc?uri=deeplink:detalle_licitacion&amp;idEvl=EEE555"/>
+    <summary>Id licitación: 11/2026; Estado: PUB</summary>
+    <updated>2026-12-14T19:00:00+01:00</updated>
+    <cac-place-ext:ContractFolderStatus>
+      <cac:ProcurementProject>
+        <cbc:TypeCode>1</cbc:TypeCode>
+        <cac:RequiredCommodityClassification>
+          <cbc:ItemClassificationCode>48000000</cbc:ItemClassificationCode>
+        </cac:RequiredCommodityClassification>
+      </cac:ProcurementProject>
+    </cac-place-ext:ContractFolderStatus>
+  </entry>
+  <entry>
+    <id>https://contrataciondelestado.es/licitacion/12</id>
+    <title>Limpieza de edificios</title>
+    <link href="https://contrataciondelestado.es/wps/poc?uri=deeplink:detalle_licitacion&amp;idEvl=FFF666"/>
+    <summary>Id licitación: 12/2026; Estado: PUB</summary>
+    <updated>2026-12-14T20:00:00+01:00</updated>
+  </entry>
+</feed>

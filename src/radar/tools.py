@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import xml.etree.ElementTree as ET  # noqa: N817 - expat >= 2.4.1 limita la expansión de entidades
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -131,19 +132,62 @@ def _entry_datetime(entry: Any) -> datetime | None:
     return datetime(*parsed[:6], tzinfo=UTC)
 
 
+# Códigos de tipo de contrato de CODICE (cbc:TypeCode de cac:ProcurementProject).
+_CONTRACT_TYPES = {"1": "Suministros", "2": "Servicios", "3": "Obras"}
+_ATOM_NS = "{http://www.w3.org/2005/Atom}"
+MAX_CPV_CODES = 10
+
+
+def _codice_details(entry: ET.Element) -> str:
+    """Tipo de contrato y CPV del bloque CODICE de una entrada PLACSP ("" si no hay)."""
+    parts: list[str] = []
+    type_code = entry.findtext(".//{*}ProcurementProject/{*}TypeCode")
+    if type_code and type_code.strip() in _CONTRACT_TYPES:
+        parts.append(f"Tipo: {_CONTRACT_TYPES[type_code.strip()]}")
+    cpvs: list[str] = []
+    for el in entry.iterfind(".//{*}RequiredCommodityClassification/{*}ItemClassificationCode"):
+        code = (el.text or "").strip()
+        if code.isdigit() and code not in cpvs:
+            cpvs.append(code)
+    if cpvs:
+        parts.append("CPV: " + ", ".join(cpvs[:MAX_CPV_CODES]))
+    return "; ".join(parts)
+
+
+def _codice_by_entry_id(content: bytes) -> dict[str, str]:
+    """Mapa id de entrada Atom -> detalles CODICE. feedparser descarta estos bloques."""
+    try:
+        # Mismos bytes que ya parsea feedparser (expat); ET no resuelve entidades externas.
+        root = ET.fromstring(content)  # noqa: S314
+    except ET.ParseError:
+        return {}
+    details: dict[str, str] = {}
+    for entry in root.iter(f"{_ATOM_NS}entry"):
+        entry_id = (entry.findtext(f"{_ATOM_NS}id") or "").strip()
+        extra = _codice_details(entry)
+        if entry_id and extra:
+            details[entry_id] = extra
+    return details
+
+
 def _parse_feed(content: bytes, spec: FeedSpec, since: datetime) -> list[TenderCandidate]:
     parsed = feedparser.parse(content)
+    codice = _codice_by_entry_id(content)
     items: list[TenderCandidate] = []
     for entry in parsed.entries:
         published = _entry_datetime(entry)
         if published is None or published < since:
             continue
+        snippet = str(entry.get("summary", ""))
+        extra = codice.get(str(entry.get("id", "")).strip())
+        if extra:
+            snippet = f"{snippet}; {extra}" if snippet else extra
         try:
             items.append(
                 TenderCandidate(
                     url=str(entry.get("link", "")),
                     title=str(entry.get("title", "")),
-                    snippet=str(entry.get("summary", "")),
+                    snippet=snippet,
                     source=spec.source,
                     published_at=published,
                 )

@@ -130,6 +130,22 @@ async def test_rss_feed_failure_is_isolated(deps: ToolDeps, respx_mock: respx.Mo
     assert len(items) == 2
 
 
+async def test_rss_appends_codice_type_and_cpv(
+    deps: ToolDeps, respx_mock: respx.MockRouter
+) -> None:
+    respx_mock.get(FEED_URL).respond(200, content=(FIXTURES / "placsp_codice.atom").read_bytes())
+    since = datetime(2026, 12, 14, 7, 0, tzinfo=UTC)
+    items = await fetch_rss(deps, [FeedSpec("placsp", FEED_URL)], since=since)
+    snippets = {i.title: i.snippet for i in items}
+    # CPV de proyecto y de lotes, sin duplicados, tras el summary original.
+    assert snippets["Servicio de soporte para la gestión municipal"] == (
+        "Id licitación: 10/2026; Importe: 80000 EUR; Estado: PUB; "
+        "Tipo: Servicios; CPV: 72267000, 72611000"
+    )
+    assert snippets["Suministro de licencias"].endswith("Tipo: Suministros; CPV: 48000000")
+    assert snippets["Limpieza de edificios"] == "Id licitación: 12/2026; Estado: PUB"
+
+
 async def test_rss_garbage_returns_empty(deps: ToolDeps, respx_mock: respx.MockRouter) -> None:
     respx_mock.get(FEED_URL).respond(200, content=b"<<<not xml")
     assert await fetch_rss(deps, [FeedSpec("placsp", FEED_URL)], since=datetime.now(UTC)) == []
