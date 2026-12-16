@@ -1,0 +1,37 @@
+# Perfil de cliente de ejemplo: una consultoría centrada solo en datos y BI.
+# Copia este archivo (p. ej. a perfil.toml), ajústalo y apunta PROFILE_PATH a él.
+# Cualquier campo que omitas conserva el valor por defecto (consultoría de datos,
+# software e IA; ver src/radar/profile.py).
+
+# Cómo se nombra al cliente en el resumen de Telegram.
+nombre = "consultoría de datos y business intelligence"
+
+# Qué vende el cliente. El Evaluator puntúa el encaje con esta descripción, así que
+# cuanto más concreta, mejor (servicios, tecnologías, tamaño de proyecto que asume).
+descripcion = """
+una consultoría de datos de 40 personas: cuadros de mando y business intelligence
+(Power BI, Qlik), ingeniería de datos (ETL, data warehouse en la nube), gobierno y
+calidad del dato y modelos predictivos. No desarrolla aplicaciones web ni móviles.
+"""
+
+# Expresiones regulares, en minúsculas y SIN tildes. Una sola coincidencia basta.
+palabras_clave = [
+    "cuadros? de mandos?|dashboards?",
+    "business intelligence|inteligencia de negocio|\\bbi\\b",
+    "power ?bi|\\bqlik",
+    "(gobierno|gobernanza|calidad|explotacion|analisis) (de |del )(los )?datos?\\b",
+    "data ?warehouse|almacen de datos|\\betl\\b",
+    "modelos? predictivos?|ciencia de datos",
+]
+
+# Prefijos CPV (sin el dígito de control). Lista vacía = no filtrar por CPV.
+cpv_prefijos = ["7231", "7232", "7933"]
+
+# Consultas de respaldo para la búsqueda web (máximo 4).
+consultas = [
+    "licitación cuadro de mando business intelligence",
+    "licitación gobierno del dato calidad de datos",
+]
+
+# Portales donde se busca en la web. Lista vacía = toda la web (mucho más ruido).
+# dominios = ["contrataciondelestado.es", "boe.es", "ted.europa.eu"]

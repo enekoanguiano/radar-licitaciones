@@ -7,8 +7,8 @@
 ## English
 
 A multi-agent pipeline (Python 3.11+, [pydantic-ai](https://ai.pydantic.dev)) that runs every
-weekday, finds Spanish public tenders for **software development and AI**, scores them with an
-LLM and sends an executive summary to **Telegram**.
+weekday, finds Spanish public tenders for **data, software and AI consultancies**, scores them
+against the client's profile with an LLM and sends an executive summary to **Telegram**.
 
 ```
 GitHub Actions (Mon-Fri 07:00 UTC)
@@ -73,12 +73,20 @@ See [`.env.example`](.env.example). Required: `TAVILY_API_KEY`, `TELEGRAM_BOT_TO
 > **Windows tip:** Notepad may save the file as `.env.txt`, which the radar does not read and
 > git does **not** ignore. Make sure it is named exactly `.env`.
 
+#### Client profile
+
+Each deployment serves one consultancy. By default the radar targets a general data, software
+and AI consultancy. To tailor it, copy [`profile.example.toml`](profile.example.toml), adjust
+it and set `PROFILE_PATH`: description of the services (used by the Evaluator to score),
+keywords, CPV prefixes, fallback queries and the procurement portals searched on the web. Omitted
+fields keep their defaults; an invalid profile stops the radar at startup (exit code 2).
+
 #### GitHub Actions
 
 1. *Settings → Secrets and variables → Actions → Secrets*: `GEMINI_API_KEY` (or
    `ANTHROPIC_API_KEY`), `TAVILY_API_KEY`, `JINA_API_KEY` (optional), `TELEGRAM_BOT_TOKEN`,
    `TELEGRAM_CHAT_ID`.
-2. *Variables* (optional): `LLM_MODEL`.
+2. *Variables* (optional): `LLM_MODEL`, `PROFILE_PATH` (path of the profile committed to the repo).
 3. *Settings → Actions → General → Workflow permissions*: **Read and write**.
 4. Manual test: *Actions → Daily Radar → Run workflow* with `dry_run` checked.
 
@@ -128,8 +136,8 @@ ruff check src tests && mypy src
 ## Español
 
 Pipeline multi-agente (Python 3.11+, [pydantic-ai](https://ai.pydantic.dev)) que cada día
-laborable busca licitaciones públicas de **desarrollo de software e IA**, las evalúa con un
-LLM y envía un resumen ejecutivo a **Telegram**.
+laborable busca licitaciones públicas para **consultorías de datos, software e IA**, las evalúa
+con un LLM según el perfil del cliente y envía un resumen ejecutivo a **Telegram**.
 
 ```
 GitHub Actions (L-V 07:00 UTC)
@@ -194,12 +202,21 @@ Ver [`.env.example`](.env.example). Obligatorias: `TAVILY_API_KEY`, `TELEGRAM_BO
 > **Cuidado en Windows:** Notepad puede guardar el archivo como `.env.txt`, que el radar
 > no lee y que **no** está ignorado por git. Comprueba que se llama exactamente `.env`.
 
+#### Perfil del cliente
+
+Cada despliegue da servicio a una consultoría. Por defecto, el radar busca para una
+consultoría generalista de datos, software e IA. Para ajustarlo, copia
+[`profile.example.toml`](profile.example.toml), adáptalo y define `PROFILE_PATH`: descripción de
+los servicios (con la que el Evaluator puntúa), palabras clave, prefijos CPV, consultas de
+respaldo y portales de contratación donde se busca en la web. Los campos omitidos conservan su
+valor por defecto; un perfil inválido detiene el radar al arrancar (código de salida 2).
+
 #### GitHub Actions
 
 1. *Settings → Secrets and variables → Actions → Secrets*: `GEMINI_API_KEY` (o
    `ANTHROPIC_API_KEY`), `TAVILY_API_KEY`, `JINA_API_KEY` (opcional), `TELEGRAM_BOT_TOKEN`,
    `TELEGRAM_CHAT_ID`.
-2. *Variables* (opcional): `LLM_MODEL`.
+2. *Variables* (opcional): `LLM_MODEL`, `PROFILE_PATH` (ruta del perfil subido al repo).
 3. *Settings → Actions → General → Workflow permissions*: **Read and write**.
 4. Prueba manual: *Actions → Daily Radar → Run workflow* con `dry_run` marcado.
 

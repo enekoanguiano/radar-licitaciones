@@ -22,7 +22,7 @@ import httpx
 from pydantic import ValidationError
 from pydantic_ai.models import Model
 
-from radar.__main__ import _configure_logging, print_config_errors
+from radar.__main__ import _configure_logging, print_config_errors, profile_is_valid
 from radar.config import Settings
 from radar.http import build_client
 from radar.llm import build_model
@@ -279,6 +279,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         print_config_errors(exc)
         return 2
     _configure_logging(settings, args.verbose)
+    if not profile_is_valid(settings):
+        return 2
     try:
         asyncio.run(_serve(settings))
     except KeyboardInterrupt:

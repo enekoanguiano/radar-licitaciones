@@ -27,6 +27,7 @@ _ALL_KEYS = [
     "MAX_RETRIES",
     "MAX_CONCURRENCY",
     "DB_PATH",
+    "PROFILE_PATH",
 ]
 
 

@@ -47,6 +47,7 @@ jobs:
           JINA_API_KEY: ${{ secrets.JINA_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          PROFILE_PATH: ${{ vars.PROFILE_PATH }}
           DRY_RUN: ${{ inputs.dry_run && 'true' || 'false' }}
         run: python -m radar
 

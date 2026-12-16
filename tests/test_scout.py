@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -14,11 +15,12 @@ from radar.agents.scout import (
     MAX_WEB_SEARCHES,
     ScoutDeps,
     build_scout_agent,
-    is_software_related,
+    is_relevant,
     run_scout,
 )
 from radar.config import Settings
 from radar.models import TenderCandidate
+from radar.profile import DEFAULT_PROFILE
 from radar.storage import SeenStore
 from radar.tools import TAVILY_URL, FeedSpec, ToolDeps
 
@@ -91,7 +93,7 @@ def scripted_model(*tool_calls: ToolCallPart) -> FunctionModel:
     ],
 )
 def test_prefilter_accepts_software(text: str) -> None:
-    assert is_software_related(text)
+    assert is_relevant(text)
 
 
 @pytest.mark.parametrize(
@@ -109,7 +111,7 @@ def test_prefilter_accepts_software(text: str) -> None:
     ],
 )
 def test_prefilter_rejects_unrelated(text: str) -> None:
-    assert not is_software_related(text)
+    assert not is_relevant(text)
 
 
 # --- agente --------------------------------------------------------------------
@@ -124,6 +126,10 @@ async def test_agent_tools_collect_candidates(
     urls = {c.url for c in deps.collected}
     assert TAVILY_HIT["url"] in urls
     assert any("AAA111" in u for u in urls)
+    # La búsqueda web se limita a los portales de contratación del perfil.
+    tavily = [c for c in mocked_sources.calls if str(c.request.url) == TAVILY_URL]
+    body = json.loads(tavily[-1].request.content)
+    assert body["include_domains"] == list(DEFAULT_PROFILE.dominios)
 
 
 async def test_web_search_calls_are_capped(

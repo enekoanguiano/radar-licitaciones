@@ -14,6 +14,7 @@ from radar.agents.briefing import build_briefing_agent, run_briefing, select_for
 from radar.agents.evaluator import build_evaluator_agent, evaluate_all
 from radar.agents.scout import build_scout_agent, run_scout
 from radar.config import Settings
+from radar.profile import Profile, load_profile
 from radar.storage import SeenStore
 from radar.tools import DEFAULT_FEEDS, FeedSpec, TelegramError, ToolDeps
 
@@ -41,6 +42,8 @@ class PipelineDeps:
     evaluator_model: Model | str
     briefing_model: Model | str
     feeds: Sequence[FeedSpec] = DEFAULT_FEEDS
+    # None: el de `settings.profile_path`, o el perfil por defecto.
+    profile: Profile | None = None
     now: Callable[[], datetime] = field(default=_utcnow)
 
 
@@ -56,23 +59,25 @@ class RunReport:
 
 async def run_pipeline(deps: PipelineDeps) -> RunReport:
     settings = deps.settings
+    profile = deps.profile or load_profile(settings.profile_path)
     now = deps.now()
     since = lookback_since(now)
     time_range: Literal["day", "week"] = "day" if now - since <= timedelta(hours=24) else "week"
     logger.info("Radar: buscando desde %s (dry_run=%s)", since.isoformat(), settings.dry_run)
 
     candidates = await run_scout(
-        agent=build_scout_agent(deps.scout_model),
+        agent=build_scout_agent(deps.scout_model, profile),
         tool_deps=deps.tools,
         store=deps.store,
         since=since,
         max_tenders=settings.max_tenders,
         feeds=deps.feeds,
         time_range=time_range,
+        profile=profile,
     )
 
     evaluated = await evaluate_all(
-        build_evaluator_agent(deps.evaluator_model),
+        build_evaluator_agent(deps.evaluator_model, profile),
         deps.tools,
         deps.store,
         candidates,
@@ -82,7 +87,7 @@ async def run_pipeline(deps: PipelineDeps) -> RunReport:
 
     try:
         outcome = await run_briefing(
-            build_briefing_agent(deps.briefing_model),
+            build_briefing_agent(deps.briefing_model, profile),
             deps.tools,
             evaluated,
             evaluated_count=len(evaluated),

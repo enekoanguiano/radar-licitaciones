@@ -20,6 +20,7 @@ from pydantic_ai import Agent, ModelRetry, RunContext, UsageLimits
 from pydantic_ai.models import Model
 
 from radar.models import EvaluatedTender
+from radar.profile import DEFAULT_PROFILE, Profile
 from radar.security import defang, sanitize_untrusted, wrap_untrusted
 from radar.telegram_format import escape_md_v2, escape_md_v2_url
 from radar.tools import TelegramError, ToolDeps
@@ -32,11 +33,12 @@ LLM_TIMEOUT = 90.0
 
 INSTRUCTIONS = """\
 Eres el BriefingAgent de un radar de licitaciones. Recibes licitaciones ya evaluadas con
-alto encaje para una empresa de desarrollo de software e IA, numeradas con `ref`.
+alto encaje para el cliente, {nombre}, numeradas con `ref`.
 
 Tarea: llama UNA sola vez a `send_telegram_message` con:
 - `introduccion`: 1-2 frases ejecutivas sobre el conjunto (volumen, temas, urgencias).
-- `resumenes`: para cada `ref`, 1-2 frases sobre por qué interesa y qué exige.
+- `resumenes`: para cada `ref`, 1-2 frases sobre qué podría vender el cliente
+  (o qué lote le interesa) y qué exige.
 
 Escribe en español, en TEXTO PLANO: sin Markdown, sin enlaces, sin emojis. El formato,
 los títulos, importes, fechas y enlaces los añade la herramienta automáticamente.
@@ -149,12 +151,18 @@ async def _deliver(deps: BriefingDeps, text: str) -> None:
 # --- agente --------------------------------------------------------------------
 
 
-def build_briefing_agent(model: Model | str) -> Agent[BriefingDeps, str]:
+def build_instructions(profile: Profile) -> str:
+    return INSTRUCTIONS.format(nombre=profile.nombre)
+
+
+def build_briefing_agent(
+    model: Model | str, profile: Profile = DEFAULT_PROFILE
+) -> Agent[BriefingDeps, str]:
     agent: Agent[BriefingDeps, str] = Agent(
         model,
         deps_type=BriefingDeps,
         output_type=str,
-        instructions=INSTRUCTIONS,
+        instructions=build_instructions(profile),
         retries={"tools": 2, "output": 1},
         name="briefing",
     )

@@ -49,6 +49,8 @@ class Settings(BaseSettings):
     max_retries: int = Field(default=3, ge=0, le=10)
     max_concurrency: int = Field(default=4, ge=1, le=16)
     db_path: Path = Path("data/seen_urls.db")
+    # Perfil del cliente (TOML). Sin definir: consultoría de datos, software e IA.
+    profile_path: Path | None = None
 
     @field_validator("telegram_chat_id")
     @classmethod

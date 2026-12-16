@@ -17,6 +17,7 @@ from radar.config import Settings
 from radar.http import build_client
 from radar.llm import build_model
 from radar.pipeline import PipelineDeps, RunReport, run_pipeline
+from radar.profile import ProfileError, load_profile
 from radar.security import RedactingFilter, RedactingFormatter
 from radar.storage import SeenStore
 from radar.tools import TelegramError, ToolDeps
@@ -77,6 +78,16 @@ def print_config_errors(exc: ValidationError) -> None:
         print(f"Configuración inválida: {field.upper()}: {err['msg']}", file=sys.stderr)
 
 
+def profile_is_valid(settings: Settings) -> bool:
+    """Valida el perfil del cliente antes de gastar llamadas a APIs."""
+    try:
+        load_profile(settings.profile_path)
+    except ProfileError as exc:
+        print(f"Configuración inválida: PROFILE_PATH: {exc}", file=sys.stderr)
+        return False
+    return True
+
+
 def _load_settings(args: argparse.Namespace) -> Settings:
     overrides: dict[str, object] = {}
     if args.dry_run:
@@ -113,6 +124,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
 
     _configure_logging(settings, args.verbose)
+    if not profile_is_valid(settings):
+        return 2
     try:
         report = asyncio.run(_run(settings))
     except TelegramError as exc:
